@@ -8,6 +8,7 @@
 #include "tracking_mode_switch.h"
 #include "bluetooth_switch.h"
 #include "baud_rate_select.h"
+#include "detection_cube_math.h"
 #ifdef USE_BINARY_SENSOR
 #include "esphome/components/binary_sensor/binary_sensor.h"
 #endif
@@ -98,6 +99,12 @@ namespace esphome::ld2450
         SUB_NUMBER(max_distance)
         SUB_NUMBER(max_angle)
         SUB_NUMBER(min_angle)
+        SUB_NUMBER(cube_left)
+        SUB_NUMBER(cube_right)
+        SUB_NUMBER(cube_near)
+        SUB_NUMBER(cube_far)
+        SUB_NUMBER(cube_up)
+        SUB_NUMBER(cube_down)
 #endif
 #ifdef USE_BUTTON
         SUB_BUTTON(restart)
@@ -209,6 +216,28 @@ namespace esphome::ld2450
             if (!std ::isnan(distance))
                 max_distance_margin_ = int(distance * 1000);
         }
+
+        /**
+         * @brief Enables the virtual detection cube and disables cone (tilt/distance) filtering.
+         */
+        void set_detection_cube_enabled(bool enabled) { detection_cube_.enabled = enabled; }
+
+        /**
+         * @brief Returns the active detection cube parameters (also used for filtering).
+         */
+        const DetectionCubeParams &get_detection_cube_params() const { return detection_cube_; }
+
+        float set_detection_cube_left(float distance_m);
+        float set_detection_cube_right(float distance_m);
+        float set_detection_cube_near(float distance_m);
+        float set_detection_cube_far(float distance_m);
+        float set_detection_cube_up(float distance_m);
+        float set_detection_cube_down(float distance_m);
+
+        void set_detection_cube_margin(float distance_m);
+        void set_detection_cube_mount_tilt(float angle_deg);
+        void set_detection_cube_vertical_half_fov(float angle_deg);
+        void set_detection_cube_strict_vertical(bool strict_vertical);
 
         /**
          * @brief Set the tracking mode switch for this sensor
@@ -413,6 +442,9 @@ namespace esphome::ld2450
 
         /// @brief The margin added to the max detection distance in which a detect target still counts as present, even though it is outside of the max detection distance
         int16_t max_distance_margin_ = 250;
+
+        /// @brief Virtual detection cube filter parameters
+        DetectionCubeParams detection_cube_{};
 
         /// @brief List of registered and mock tracking targets
         std::vector<Target *> targets_;

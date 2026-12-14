@@ -15,6 +15,12 @@ namespace esphome::ld2450
         MAX_DISTANCE,
         MAX_TILT_ANGLE,
         MIN_TILT_ANGLE,
+        CUBE_LEFT,
+        CUBE_RIGHT,
+        CUBE_NEAR,
+        CUBE_FAR,
+        CUBE_UP,
+        CUBE_DOWN,
     };
 
     /**

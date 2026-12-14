@@ -1,5 +1,6 @@
 #include "LD2450.h"
 #include "esphome/core/log.h"
+#include <cmath>
 
 namespace esphome::ld2450
 {
@@ -47,16 +48,110 @@ namespace esphome::ld2450
         read_switch_states();
     }
 
+    static float meters_from_mm(int32_t mm)
+    {
+        return static_cast<float>(mm) / 1000.0f;
+    }
+
+    float LD2450::set_detection_cube_left(float distance_m)
+    {
+        if (!std::isnan(distance_m))
+            detection_cube_.left_mm = static_cast<int32_t>(distance_m * 1000.0f);
+        return meters_from_mm(detection_cube_.left_mm);
+    }
+
+    float LD2450::set_detection_cube_right(float distance_m)
+    {
+        if (!std::isnan(distance_m))
+            detection_cube_.right_mm = static_cast<int32_t>(distance_m * 1000.0f);
+        return meters_from_mm(detection_cube_.right_mm);
+    }
+
+    float LD2450::set_detection_cube_near(float distance_m)
+    {
+        if (!std::isnan(distance_m))
+            detection_cube_.near_mm = static_cast<int32_t>(distance_m * 1000.0f);
+        return meters_from_mm(detection_cube_.near_mm);
+    }
+
+    float LD2450::set_detection_cube_far(float distance_m)
+    {
+        if (!std::isnan(distance_m))
+            detection_cube_.far_mm = static_cast<int32_t>(distance_m * 1000.0f);
+        return meters_from_mm(detection_cube_.far_mm);
+    }
+
+    float LD2450::set_detection_cube_up(float distance_m)
+    {
+        if (!std::isnan(distance_m))
+            detection_cube_.vertical_up_mm = static_cast<int32_t>(distance_m * 1000.0f);
+        return meters_from_mm(detection_cube_.vertical_up_mm);
+    }
+
+    float LD2450::set_detection_cube_down(float distance_m)
+    {
+        if (!std::isnan(distance_m))
+            detection_cube_.vertical_down_mm = static_cast<int32_t>(distance_m * 1000.0f);
+        return meters_from_mm(detection_cube_.vertical_down_mm);
+    }
+
+    void LD2450::set_detection_cube_margin(float distance_m)
+    {
+        if (!std::isnan(distance_m))
+            detection_cube_.margin_mm = static_cast<int32_t>(distance_m * 1000.0f);
+    }
+
+    void LD2450::set_detection_cube_mount_tilt(float angle_deg)
+    {
+        if (!std::isnan(angle_deg))
+            detection_cube_.mount_tilt_deg = angle_deg;
+    }
+
+    void LD2450::set_detection_cube_vertical_half_fov(float angle_deg)
+    {
+        if (!std::isnan(angle_deg))
+            detection_cube_.vertical_half_fov_deg = angle_deg;
+    }
+
+    void LD2450::set_detection_cube_strict_vertical(bool strict_vertical)
+    {
+        detection_cube_.strict_vertical = strict_vertical;
+    }
+
     void LD2450::dump_config()
     {
         ESP_LOGCONFIG(TAG, "LD2450 Hub: %s", name_);
         ESP_LOGCONFIG(TAG, "  fast_off_detection: %s", fast_off_detection_ ? "True" : "False");
         ESP_LOGCONFIG(TAG, "  flip_x_axis: %s", flip_x_axis_ ? "True" : "False");
-        ESP_LOGCONFIG(TAG, "  max_detection_tilt_angle: %.2f °", max_detection_tilt_angle_);
-        ESP_LOGCONFIG(TAG, "  min_detection_tilt_angle: %.2f °", min_detection_tilt_angle_);
-        ESP_LOGCONFIG(TAG, "  max_detection_distance: %i mm", max_detection_distance_);
-        ESP_LOGCONFIG(TAG, "  max_distance_margin: %i mm", max_distance_margin_);
-        ESP_LOGCONFIG(TAG, "  tilt_angle_margin: %.2f °", tilt_angle_margin_);
+        if (detection_cube_.enabled)
+        {
+            ESP_LOGCONFIG(TAG, "  detection_cube: enabled (replaces tilt/distance cone filter)");
+            ESP_LOGCONFIG(TAG, "    left: %i mm", detection_cube_.left_mm);
+            ESP_LOGCONFIG(TAG, "    right: %i mm", detection_cube_.right_mm);
+            ESP_LOGCONFIG(TAG, "    near: %i mm", detection_cube_.near_mm);
+            ESP_LOGCONFIG(TAG, "    far: %i mm", detection_cube_.far_mm);
+            if (detection_cube_vertical_enabled(detection_cube_))
+            {
+                ESP_LOGCONFIG(TAG, "    up: %i mm", detection_cube_.vertical_up_mm);
+                ESP_LOGCONFIG(TAG, "    down: %i mm", detection_cube_.vertical_down_mm);
+                ESP_LOGCONFIG(TAG, "    mount_tilt: %.2f °", detection_cube_.mount_tilt_deg);
+                ESP_LOGCONFIG(TAG, "    vertical_half_fov: %.2f °", detection_cube_.vertical_half_fov_deg);
+                ESP_LOGCONFIG(TAG, "    strict_vertical: %s", detection_cube_.strict_vertical ? "true" : "false");
+            }
+            else
+            {
+                ESP_LOGCONFIG(TAG, "    up/down: disabled (horizontal cube only)");
+            }
+            ESP_LOGCONFIG(TAG, "    margin: %i mm", detection_cube_.margin_mm);
+        }
+        else
+        {
+            ESP_LOGCONFIG(TAG, "  max_detection_tilt_angle: %.2f °", max_detection_tilt_angle_);
+            ESP_LOGCONFIG(TAG, "  min_detection_tilt_angle: %.2f °", min_detection_tilt_angle_);
+            ESP_LOGCONFIG(TAG, "  max_detection_distance: %i mm", max_detection_distance_);
+            ESP_LOGCONFIG(TAG, "  max_distance_margin: %i mm", max_distance_margin_);
+            ESP_LOGCONFIG(TAG, "  tilt_angle_margin: %.2f °", tilt_angle_margin_);
+        }
 #ifdef USE_BINARY_SENSOR
         LOG_BINARY_SENSOR("  ", "OccupancyBinarySensor", occupancy_binary_sensor_);
 #endif
@@ -64,6 +159,12 @@ namespace esphome::ld2450
         LOG_NUMBER("  ", "MaxTiltAngleNumber", max_angle_number_);
         LOG_NUMBER("  ", "MinTiltAngleNumber", min_angle_number_);
         LOG_NUMBER("  ", "MaxDistanceNumber", max_distance_number_);
+        LOG_NUMBER("  ", "CubeLeftNumber", cube_left_number_);
+        LOG_NUMBER("  ", "CubeRightNumber", cube_right_number_);
+        LOG_NUMBER("  ", "CubeNearNumber", cube_near_number_);
+        LOG_NUMBER("  ", "CubeFarNumber", cube_far_number_);
+        LOG_NUMBER("  ", "CubeUpNumber", cube_up_number_);
+        LOG_NUMBER("  ", "CubeDownNumber", cube_down_number_);
 #endif
 #ifdef USE_BUTTON
         LOG_BUTTON("  ", "RestartButton", restart_button_);
@@ -317,17 +418,34 @@ namespace esphome::ld2450
             // Flip x axis if required
             x = x * (flip_x_axis_ ? -1 : 1);
 
-            // Filter targets further than max detection distance and max angle
-            float angle = -(atan2(y, x) * (180 / M_PI) - 90);
-            if ((y <= max_detection_distance_ || (targets_[i]->is_present() && y <= max_detection_distance_ + max_distance_margin_)) &&
-                (angle <= max_detection_tilt_angle_ || (targets_[i]->is_present() && angle <= max_detection_tilt_angle_ + tilt_angle_margin_)) &&
-                (angle >= min_detection_tilt_angle_ || (targets_[i]->is_present() && angle >= min_detection_tilt_angle_ - tilt_angle_margin_)))
+            const bool is_present = targets_[i]->is_present();
+            bool accept = false;
+            bool clear = false;
+
+            if (detection_cube_.enabled)
+            {
+                accept = detection_cube_accepts_target(x, y, is_present, detection_cube_);
+                clear = detection_cube_should_clear(x, y, detection_cube_);
+            }
+            else
+            {
+                float angle = -(atan2(y, x) * (180 / M_PI) - 90);
+                accept = (y <= max_detection_distance_ ||
+                          (is_present && y <= max_detection_distance_ + max_distance_margin_)) &&
+                         (angle <= max_detection_tilt_angle_ ||
+                          (is_present && angle <= max_detection_tilt_angle_ + tilt_angle_margin_)) &&
+                         (angle >= min_detection_tilt_angle_ ||
+                          (is_present && angle >= min_detection_tilt_angle_ - tilt_angle_margin_));
+                clear = y > max_detection_distance_ + max_distance_margin_ ||
+                        angle > max_detection_tilt_angle_ + tilt_angle_margin_ ||
+                        angle < min_detection_tilt_angle_ - tilt_angle_margin_;
+            }
+
+            if (accept)
             {
                 targets_[i]->update_values(x, y, speed, distance_resolution);
             }
-            else if (y > max_detection_distance_ + max_distance_margin_ ||
-                     angle > max_detection_tilt_angle_ + tilt_angle_margin_ ||
-                     angle < min_detection_tilt_angle_ - tilt_angle_margin_)
+            else if (clear)
             {
                 targets_[i]->clear();
             }

@@ -1,0 +1,48 @@
+esphome:
+  name: ld2450-cube
+
+esp32:
+  board: esp32dev
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+
+logger:
+  baud_rate: 0
+
+uart:
+  id: uart_bus
+  rx_pin:
+    number: GPIO16
+    mode:
+      input: true
+      pullup: true
+  tx_pin:
+    number: GPIO17
+    mode:
+      input: true
+      pullup: true
+  baud_rate: 256000
+
+LD2450:
+  uart_id: uart_bus
+  detection_cube:
+    left:
+      name: "Cube Left"
+      initial_value: 2.5m
+    right: 1.8m
+    near: 0.1m
+    far:
+      name: "Cube Far"
+      initial_value: 3.8m
+    up: 2m
+    down: 50cm
+    mount_tilt: 10 deg
+    margin: 20cm
+  occupancy:
+    name: Occupancy
+  targets:
+    - target:
+        id: t1

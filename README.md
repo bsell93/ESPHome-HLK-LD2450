@@ -44,6 +44,7 @@ This is the most basic `useful` configuration. You can find [this](examples/basi
 - **tilt_angle_margin**(**Optional**, ): The margin which is added to the maximum/minimum allowed tilt angle. Targets that are already being tracked, will still be tracked within the additional margin. This prevents on-off-flickering of related sensors. Defaults to `5°`.
 - **max_detection_distance**(**Optional**, number or distance): The furthest allowed detection distance. All targets further than this distance will not be tracked. Either a configuration for a number input or a fixed distance value. See: [Max Distance Number](#max-distance-number).
 - **max_distance_margin**(**Optional**, ): The margin which is added to the maximum allowed distance. Targets that are already being tracked, will still be tracked within the additional margin. This prevents on-off-flickering of related sensors. Defaults to `25cm`.
+- **detection_cube**(**Optional**, map): Defines a virtual axis-aligned detection box relative to the sensor. When set, it **replaces** the `max_detection_tilt_angle` / `min_detection_tilt_angle` / `max_detection_distance` cone filter (those settings are ignored for target filtering but may still be used for number entities). Targets outside the cube are cleared with the same margin/hysteresis behavior as the cone filter. See [Detection Cube](#detection-cube) and [examples/detection_cube.yaml](examples/detection_cube.yaml).
 - **occupancy**(**Optional**, binary sensor): A binary sensor, which will be triggered if at least one target is present. `id` or `name` required. All options from [Binary Sensor](https://esphome.io/components/binary_sensor/#config-binary-sensor).
 - **target_count**(**Optional**, sensor): A sensor that provides the number of currently tracked targets. `id` or `name` required. All other options from [Sensor](https://esphome.io/components/sensor/#config-sensor).
 - **restart_button**(**Optional**, button): Restart the connected LD2450 Sensor. All other options from [Button](https://esphome.io/components/button/#config-button).
@@ -86,6 +87,39 @@ Instead of a fixed maximum distance, a user-defined number component can be defi
 - **restore_value**(**Optional**, boolean): Tries to restore the last value from Flash upon reboot. Defaults to `true`.
 
 All other options from [number](https://esphome.io/components/number/#base-number-configuration).
+
+### Detection Cube
+
+The detection cube limits which radar returns are exposed as the up to three LD2450 targets. The sensor origin is the module; **Y** points straight into the room and **X** is lateral. **Left** and **right** are measured along **X** after applying `flip_x_axis`, from the sensor’s point of view facing the room. **Near** and **far** are minimum and maximum **Y** distance.
+
+Each reported target is kept only if its (**X**, **Y**) lies inside the horizontal rectangle `[-left, +right] × [near, far]`. Existing targets may extend into an extra **margin** (default `25cm`) before they are cleared, matching the cone filter.
+
+Optional **up** and **down** limit vertical extent. The LD2450 does **not** report elevation per target, so vertical filtering is a **beam geometry approximation**: at the target’s forward distance **Y**, the firmware computes the vertical span of the radar beam using `mount_tilt` (degrees, positive = sensor tilted downward) and `vertical_half_fov` (default `35°`). That span is compared to `[-down, +up]`:
+
+- **strict_vertical: false** (default): reject when the entire beam span lies outside the vertical limits.
+- **strict_vertical: true**: reject when any part of the beam span exceeds the vertical limits.
+
+Omit **up** and **down** to disable vertical filtering (horizontal cube only). **margin** applies to all cube faces during hysteresis.
+
+Distance options accept `cm` / `m` / `mm`. Each of **left**, **right**, **near**, **far**, **up**, and **down** may be a fixed distance or a [number](https://esphome.io/components/number/#base-number-configuration) entity (with `restore_value` supported) for runtime tuning from Home Assistant.
+
+```yaml
+LD2450:
+  uart_id: uart_bus
+  detection_cube:
+    left: 2.5m
+    right: 1.8m
+    near: 0.1m
+    far: 3.8m
+    up: 2m
+    down: 0.5m
+    mount_tilt: 15 deg
+    vertical_half_fov: 35 deg
+    margin: 25cm
+    strict_vertical: false
+```
+
+**Limits:** Vertical filtering cannot know true target height—only whether the beam at that range could illuminate a point inside the box. Steep mounts, wide FOV, or targets off the vertical plane through the bore sight can cause false accepts or rejects.
 
 ### Target
 

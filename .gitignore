@@ -1,5 +1,8 @@
 /.esphome/
+.venv/
+/host_detection_cube_test
 .vscode/
 /secrets.yaml
 */__pycache__/
 *.pyc
+.venv/

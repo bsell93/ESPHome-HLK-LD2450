@@ -70,7 +70,7 @@ namespace esphome::ld2450
     }
 
     inline bool detection_cube_vertical_accepts(float z_top_mm, float z_bottom_mm, const DetectionCubeParams &params,
-                                              int32_t margin_mm)
+                                                int32_t margin_mm)
     {
         const float up_limit = static_cast<float>(params.vertical_up_mm + margin_mm);
         const float down_limit = static_cast<float>(params.vertical_down_mm + margin_mm);

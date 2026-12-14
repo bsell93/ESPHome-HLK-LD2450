@@ -220,12 +220,18 @@ namespace esphome::ld2450
         /**
          * @brief Enables the virtual detection cube and disables cone (tilt/distance) filtering.
          */
-        void set_detection_cube_enabled(bool enabled) { detection_cube_.enabled = enabled; }
+        void set_detection_cube_enabled(bool enabled)
+        {
+            detection_cube_.enabled = enabled;
+        }
 
         /**
          * @brief Returns the active detection cube parameters (also used for filtering).
          */
-        const DetectionCubeParams &get_detection_cube_params() const { return detection_cube_; }
+        const DetectionCubeParams &get_detection_cube_params() const
+        {
+            return detection_cube_;
+        }
 
         float set_detection_cube_left(float distance_m);
         float set_detection_cube_right(float distance_m);

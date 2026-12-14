@@ -34,6 +34,24 @@ namespace esphome::ld2450
             // Use potentially clamped value
             value = parent_->set_min_tilt_angle(value);
             break;
+        case CUBE_LEFT:
+            value = parent_->set_detection_cube_left(value);
+            break;
+        case CUBE_RIGHT:
+            value = parent_->set_detection_cube_right(value);
+            break;
+        case CUBE_NEAR:
+            value = parent_->set_detection_cube_near(value);
+            break;
+        case CUBE_FAR:
+            value = parent_->set_detection_cube_far(value);
+            break;
+        case CUBE_UP:
+            value = parent_->set_detection_cube_up(value);
+            break;
+        case CUBE_DOWN:
+            value = parent_->set_detection_cube_down(value);
+            break;
         default:
             break;
         }

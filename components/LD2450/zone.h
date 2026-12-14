@@ -7,6 +7,7 @@
 #ifdef USE_BINARY_SENSOR
 #include "esphome/components/sensor/sensor.h"
 #endif
+#include "esphome/core/automation.h"
 namespace esphome::ld2450
 {
     /**

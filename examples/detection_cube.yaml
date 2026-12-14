@@ -1,0 +1,41 @@
+# Virtual detection cube example — replaces the tilt/distance cone filter.
+external_components:
+  - source: github://TillFleisch/ESPHome-HLK-LD2450@main
+
+uart:
+  id: uart_bus
+  rx_pin:
+    number: GPIO16
+    mode:
+      input: true
+      pullup: true
+  tx_pin:
+    number: GPIO17
+    mode:
+      input: true
+      pullup: true
+  baud_rate: 256000
+
+LD2450:
+  uart_id: uart_bus
+  flip_x_axis: false
+
+  # Distances are from the sensor: left/right along X, near/far along Y (after flip_x_axis).
+  # Optional up/down use beam geometry (no per-target elevation from the radar).
+  detection_cube:
+    left: 2.5m
+    right: 1.8m
+    near: 0.1m
+    far: 3.8m
+    up: 2m
+    down: 0.5m
+    mount_tilt: 15 deg
+    vertical_half_fov: 35 deg
+    margin: 25cm
+    strict_vertical: false
+
+  occupancy:
+    name: Occupancy
+  targets:
+    - target:
+        debug: true

@@ -73,6 +73,16 @@ CONF_FACTORY_RESET_BUTTON = "factory_reset_button"
 CONF_TRACKING_MODE_SWITCH = "tracking_mode_switch"
 CONF_BLUETOOTH_SWITCH = "bluetooth_switch"
 CONF_BAUD_RATE_SELECT = "baud_rate_select"
+CONF_DETECTION_CUBE = "detection_cube"
+CONF_LEFT = "left"
+CONF_RIGHT = "right"
+CONF_NEAR = "near"
+CONF_FAR = "far"
+CONF_UP = "up"
+CONF_DOWN = "down"
+CONF_MOUNT_TILT = "mount_tilt"
+CONF_VERTICAL_HALF_FOV = "vertical_half_fov"
+CONF_STRICT_VERTICAL = "strict_vertical"
 UNIT_METER_PER_SECOND = "m/s"
 ICON_ANGLE_ACUTE = "mdi:angle-acute"
 ICON_ACCOUNT_GROUP = "mdi:account-group"
@@ -83,6 +93,12 @@ Target = ld2450_ns.class_("Target", cg.Component)
 MaxTiltAngleNumber = ld2450_ns.class_("LimitNumber", cg.Component)
 MinTiltAngleNumber = ld2450_ns.class_("LimitNumber", cg.Component)
 MaxDistanceNumber = ld2450_ns.class_("LimitNumber", cg.Component)
+CubeLeftNumber = ld2450_ns.class_("LimitNumber", cg.Component)
+CubeRightNumber = ld2450_ns.class_("LimitNumber", cg.Component)
+CubeNearNumber = ld2450_ns.class_("LimitNumber", cg.Component)
+CubeFarNumber = ld2450_ns.class_("LimitNumber", cg.Component)
+CubeUpNumber = ld2450_ns.class_("LimitNumber", cg.Component)
+CubeDownNumber = ld2450_ns.class_("LimitNumber", cg.Component)
 PollingSensor = ld2450_ns.class_("PollingSensor", cg.PollingComponent)
 Zone = ld2450_ns.class_("Zone")
 Point = ld2450_ns.class_("Point")
@@ -309,6 +325,90 @@ def validate_target_names(config):
     return config
 
 
+def validate_detection_cube(config):
+    """Validate detection cube dimensions and vertical options."""
+    cube = config.get(CONF_DETECTION_CUBE)
+    if cube is None:
+        return config
+
+    def distance_value(key):
+        sub = cube.get(key)
+        if sub is None:
+            return None
+        if isinstance(sub, dict):
+            return float(sub[CONF_INITIAL_VALUE])
+        return float(sub)
+
+    near = distance_value(CONF_NEAR)
+    far = distance_value(CONF_FAR)
+    if near is not None and far is not None and near >= far:
+        raise cv.Invalid(
+            f"detection_cube.{CONF_NEAR} must be smaller than detection_cube.{CONF_FAR}"
+        )
+
+    up_set = CONF_UP in cube
+    down_set = CONF_DOWN in cube
+    if up_set != down_set:
+        raise cv.Invalid(
+            f"detection_cube.{CONF_UP} and detection_cube.{CONF_DOWN} must both be set or both omitted"
+        )
+
+    return config
+
+
+def cube_distance_number_schema(class_ref, default_initial):
+    """Number entity schema for a detection cube horizontal/vertical limit."""
+    return (
+        number.number_schema(class_=class_ref)
+        .extend(
+            {
+                cv.GenerateID(): cv.declare_id(class_ref),
+                cv.Required(CONF_NAME): cv.string_strict,
+                cv.Optional(CONF_INITIAL_VALUE, default=default_initial): cv.All(
+                    cv.distance, cv.Range(min=0.0, max=6.0)
+                ),
+                cv.Optional(CONF_STEP, default="10cm"): cv.All(
+                    cv.distance, cv.Range(min=0.0, max=6.0)
+                ),
+                cv.Optional(CONF_RESTORE_VALUE, default=True): cv.boolean,
+                cv.Optional(CONF_UNIT_OF_MEASUREMENT, default=UNIT_METER): cv.one_of(
+                    UNIT_METER, lower="true"
+                ),
+            }
+        )
+        .extend(cv.COMPONENT_SCHEMA)
+    )
+
+
+def cube_distance_schema(class_ref, default_initial):
+    return cv.Any(
+        cv.All(cv.distance, cv.Range(min=0.0, max=6.0)),
+        cube_distance_number_schema(class_ref, default_initial),
+    )
+
+
+DETECTION_CUBE_SCHEMA = cv.Schema(
+    {
+        cv.Required(CONF_LEFT): cube_distance_schema(CubeLeftNumber, "2.5m"),
+        cv.Required(CONF_RIGHT): cube_distance_schema(CubeRightNumber, "1.8m"),
+        cv.Required(CONF_NEAR): cube_distance_schema(CubeNearNumber, "0.1m"),
+        cv.Required(CONF_FAR): cube_distance_schema(CubeFarNumber, "3.8m"),
+        cv.Optional(CONF_UP): cube_distance_schema(CubeUpNumber, "2m"),
+        cv.Optional(CONF_DOWN): cube_distance_schema(CubeDownNumber, "0.5m"),
+        cv.Optional(CONF_MOUNT_TILT, default="0°"): cv.All(
+            cv.angle, cv.Range(min=-90.0, max=90.0)
+        ),
+        cv.Optional(CONF_VERTICAL_HALF_FOV, default="35°"): cv.All(
+            cv.angle, cv.Range(min=1.0, max=90.0)
+        ),
+        cv.Optional(CONF_MARGIN, default="25cm"): cv.All(
+            cv.distance, cv.Range(min=0.0, max=6.0)
+        ),
+        cv.Optional(CONF_STRICT_VERTICAL, default=False): cv.boolean,
+    }
+)
+
+
 def validate_min_max_angle(config):
     """Assert that the min and max tilt angles do not exceed each other."""
 
@@ -491,10 +591,12 @@ CONFIG_SCHEMA = cv.All(
                 )
                 .extend(cv.COMPONENT_SCHEMA),
             ),
+            cv.Optional(CONF_DETECTION_CUBE): DETECTION_CUBE_SCHEMA,
         }
     ),
     validate_target_names,
     validate_min_max_angle,
+    validate_detection_cube,
 )
 
 
@@ -509,6 +611,84 @@ def to_code(config):
     cg.add(var.set_fast_off_detection(config[CONF_USE_FAST_OFF]))
     cg.add(var.set_max_distance_margin(config[CONF_MAX_DISTANCE_MARGIN]))
     cg.add(var.set_tilt_angle_margin(config[CONF_TILT_ANGLE_MARGIN]))
+
+    if cube_config := config.get(CONF_DETECTION_CUBE):
+        cg.add(var.set_detection_cube_enabled(True))
+        cg.add(var.set_detection_cube_margin(cube_config[CONF_MARGIN]))
+        cg.add(var.set_detection_cube_mount_tilt(cube_config[CONF_MOUNT_TILT]))
+        cg.add(
+            var.set_detection_cube_vertical_half_fov(
+                cube_config[CONF_VERTICAL_HALF_FOV]
+            )
+        )
+        cg.add(
+            var.set_detection_cube_strict_vertical(cube_config[CONF_STRICT_VERTICAL])
+        )
+
+        cube_limit_numbers = {
+            CONF_LEFT: {
+                "type_enum": LimitTypeEnum.CUBE_LEFT,
+                "setter": "set_detection_cube_left",
+                "number_setter": "set_cube_left_number",
+                "min": 0.0,
+                "max": 6.0,
+            },
+            CONF_RIGHT: {
+                "type_enum": LimitTypeEnum.CUBE_RIGHT,
+                "setter": "set_detection_cube_right",
+                "number_setter": "set_cube_right_number",
+                "min": 0.0,
+                "max": 6.0,
+            },
+            CONF_NEAR: {
+                "type_enum": LimitTypeEnum.CUBE_NEAR,
+                "setter": "set_detection_cube_near",
+                "number_setter": "set_cube_near_number",
+                "min": 0.0,
+                "max": 6.0,
+            },
+            CONF_FAR: {
+                "type_enum": LimitTypeEnum.CUBE_FAR,
+                "setter": "set_detection_cube_far",
+                "number_setter": "set_cube_far_number",
+                "min": 0.0,
+                "max": 6.0,
+            },
+            CONF_UP: {
+                "type_enum": LimitTypeEnum.CUBE_UP,
+                "setter": "set_detection_cube_up",
+                "number_setter": "set_cube_up_number",
+                "min": 0.0,
+                "max": 6.0,
+            },
+            CONF_DOWN: {
+                "type_enum": LimitTypeEnum.CUBE_DOWN,
+                "setter": "set_detection_cube_down",
+                "number_setter": "set_cube_down_number",
+                "min": 0.0,
+                "max": 6.0,
+            },
+        }
+
+        for key, meta in cube_limit_numbers.items():
+            if key not in cube_config:
+                continue
+            limit_config = cube_config[key]
+            if isinstance(limit_config, dict):
+                limit_number = yield number.new_number(
+                    limit_config,
+                    min_value=meta["min"],
+                    max_value=meta["max"],
+                    step=limit_config[CONF_STEP],
+                )
+                yield cg.register_parented(limit_number, config[CONF_ID])
+                yield cg.register_component(limit_number, limit_config)
+                cg.add(limit_number.set_initial_state(limit_config[CONF_INITIAL_VALUE]))
+                cg.add(limit_number.set_restore(limit_config[CONF_RESTORE_VALUE]))
+                cg.add(limit_number.set_type(meta["type_enum"]))
+                cg.add(getattr(var, meta["number_setter"])(limit_number))
+            elif isinstance(limit_config, float):
+                cg.add(getattr(var, meta["setter"])(limit_config))
 
     # process target list
     if targets_config := config.get(CONF_TARGETS):

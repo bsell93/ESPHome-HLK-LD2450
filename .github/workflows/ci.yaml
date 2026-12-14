@@ -39,6 +39,12 @@ jobs:
             file: tests/base.yaml
             name: Test tests/base.yaml
             pio_cache_key: base
+          - id: test
+            file: tests/detection_cube.yaml
+            name: Test tests/detection_cube.yaml
+            pio_cache_key: detection_cube
+          - id: detection_cube_math
+            name: Host detection cube math test
           - id: clang-format
             name: Run clang-format
           - id: yamllint
@@ -87,6 +93,12 @@ jobs:
 
       - run: esphome compile ${{ matrix.file }}
         if: matrix.id == 'test'
+
+      - name: Compile host detection cube math test
+        if: matrix.id == 'detection_cube_math'
+        run: |
+          g++ -std=c++17 -Wall -Wextra -pedantic -o host_detection_cube_test tests/host_detection_cube_test.cpp -lm
+          ./host_detection_cube_test
         env:
           # Also cache libdeps, store them in a ~/.platformio subfolder
           PLATFORMIO_LIBDEPS_DIR: ~/.platformio/libdeps
